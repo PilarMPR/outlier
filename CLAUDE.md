@@ -1,18 +1,24 @@
 # Outlier
 
 Endless trivia flight game, English and Spanish. The rarer the answer, the further the ship flies.
-A static site with no build step: everything is in `index.html`. Hosting goal: GitHub Pages.
+Static site, no build step. Audience: Pilar's friends and family (not pupils). Hosting goal: GitHub Pages.
 
 ## Files
-- `index.html`: the whole game (CSS, text, data, logic, canvas art). Sections are marked `/* ==== NAME ==== */`.
-- `sw.js`: offline cache. Bump `C="outlier-vN"` when files change, or phones keep the old copy.
-- `manifest.webmanifest`, `icon-192.png`, `icon-512.png`: installable app (PWA).
+- `index.html`: layout, CSS, Content-Security-Policy meta, font faces. No inline script (the CSP forbids it).
+- `game.js`: all the game. Sections are marked `/* ==== NAME ==== */`.
+- `sw.js`: offline cache. Bump `C="outlier-vN"` whenever any file changes, and add new files to `F`.
+- `fonts/`: Atkinson Hyperlegible Next (OFL), self-hosted.
+- `icon-*.png` + `manifest.webmanifest`: PWA. Maskable icons keep the art inside the central 80%.
 
 ## Rules
-- `SETS` and `SETS_ES` must stay in the same line order. `DICT` holds the Spanish names.
-- Live questions send typed answers to en/es.wikipedia.org. That is the only outside call.
-- Saved data lives only in localStorage key `outlier1`.
-- Test locally with `py -m http.server` (the service worker needs http, not file://).
+- `SETS` and `SETS_ES` must stay in the same line order. `DICT` holds Spanish names; countries fill in from `COUNTRIES`.
+- Question dealing must not depend on the language, and live/offline is fixed per flight (`R.lv`). Challenge links rely on this.
+- Never reorder `LIVE`/`U`/`LOCAL` entries: ids are positional, so old challenge links would deal different questions.
+- Only outside calls: en/es.wikipedia.org (live questions). A new host must go in the CSP and the About screen.
+- Saved data lives only in localStorage key `outlier1`. The About screen lists everything stored or sent: update it with any change.
+- Licences: code MIT, `COUNTRIES` table ODbL, font OFL.
+- Test: `py -m http.server 8765 --bind 127.0.0.1`; Chrome `--headless=new --remote-debugging-port=9333 --user-data-dir=<scratch>`; then `node tools/check.mjs <folder for screenshots>` (92 checks, about 30 s, makes a few real Wikipedia calls).
 
-## Open questions
-- Audience: personal game or for pupils? Pupil use triggers global CLAUDE.md section 6 (no outside calls without approval, 18 px text, legal pages).
+## Lab notes
+- 2026-12-22: `git checkout -- index.html` after the script split restored the inline script. Never checkout a file you have rewritten but not committed.
+- `py -I` hides Pillow (user site-packages): run icon scripts with plain `py`.
