@@ -1,6 +1,10 @@
 // Headless check of Outlier through the Chrome DevTools Protocol (Chrome started with --remote-debugging-port=9333).
+// Usage: node tools/check.mjs <screenshot folder> [address]
+//   address defaults to the local server, e.g. https://pilarmpr.github.io/outlier/ for the live site.
 import { writeFileSync } from "node:fs";
-const BASE = "http://127.0.0.1:8765/", OUT = process.argv[2];
+const OUT = process.argv[2], BASE = (process.argv[3] || "http://127.0.0.1:8765/").replace(/\/?$/, "/");
+if (!OUT) { console.log("Usage: node tools/check.mjs <screenshot folder> [address]"); process.exit(2); }
+console.log("Checking " + BASE);
 const ver = await (await fetch("http://127.0.0.1:9333/json/version")).json();
 const ws = new WebSocket(ver.webSocketDebuggerUrl);
 await new Promise(r => ws.onopen = r);
@@ -106,5 +110,10 @@ await ev("home()"); await shot("home-1280", 1280, 800);
 
 const v = await ev("__v"); ok("no CSP violations", v.length === 0, v.join(" | "));
 ok("no JS errors", errors.length === 0, errors.join(" | "));
+// The offline cache only registers over https (see the end of game.js), so this check runs on the live site only.
+if (BASE.startsWith("https:")) {
+  const cache = (await ev("fetch('sw.js').then(r=>r.text())")).match(/C="(outlier-v\d+)"/)?.[1];
+  ok("offline cache installed", await ev(`navigator.serviceWorker.ready.then(r=>!!r.active).then(a=>caches.keys().then(k=>a&&k.includes(${JSON.stringify(cache)})))`), cache);
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 ws.close(); process.exit(fail ? 1 : 0);

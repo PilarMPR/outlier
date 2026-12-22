@@ -17,7 +17,7 @@ Static site, no build step. Audience: Pilar's friends and family (not pupils). H
 - Only outside calls: en/es.wikipedia.org (live questions). A new host must go in the CSP and the About screen.
 - Saved data lives only in localStorage key `outlier1`. The About screen lists everything stored or sent: update it with any change.
 - Licences: code MIT, `COUNTRIES` table ODbL, font OFL.
-- Test: `py -m http.server 8765 --bind 127.0.0.1`; Chrome `--headless=new --remote-debugging-port=9333 --user-data-dir=<scratch>`; then `node tools/check.mjs <folder for screenshots>` (92 checks, about 30 s, makes a few real Wikipedia calls).
+- Test: `py -m http.server 8765 --bind 127.0.0.1`; Chrome `--headless=new --remote-debugging-port=9333 --user-data-dir=<scratch>`; then `node tools/check.mjs <folder for screenshots> [address]` (92 checks, about 30 s, makes a few real Wikipedia calls). Address defaults to the local server; pass `https://pilarmpr.github.io/outlier/` to check the live site (adds the offline-cache check, 93).
 
 ## Lab notes
 - 2026-12-22: `git checkout -- index.html` after the script split restored the inline script. Never checkout a file you have rewritten but not committed.
