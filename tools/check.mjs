@@ -53,8 +53,44 @@ ok("link carries live flag", link.a.lv === 1 && link.a.seed === 4242 && link.a.d
 ok("old link without flag still works", link.b.lv === null && link.b.d === 5, JSON.stringify(link.b));
 ok("hash cleared after reading", link.hash === "");
 
+// 3b. Difficulty zones, Random mode, banked lives, the new closed lists
+const z = JSON.parse(await ev(`(()=>{const o={};const all=[...LOCAL,...Object.values(VMAP)];
+  o.badLv=all.filter(p=>!(p.lv>=1&&p.lv<=4)).map(p=>p.id);o.perLv=[1,2,3,4].map(l=>all.filter(p=>p.lv===l).length);
+  const run=(d,rnd,lang="en",lv=true)=>{S.lang=lang;R={seed:13579,lv,rnd,turn:0,used:[],pl:[{s:0,b:0,d}],pi:0};const a=[];for(let i=0;i<40;i++){R.turn=i;deal();a.push(P)}return a};
+  o.z0=run(0,0).map(p=>p.lv);o.z2=run(50,0).map(p=>p.lv);o.z3=run(200,0,"en",false).map(p=>p.lv);o.rnd=run(200,1).map(p=>p.lv);
+  o.det=[run(50,0,"en").map(p=>p.id).join(),run(50,0,"es").map(p=>p.id).join()];o.detOff=[run(200,0,"en",false).map(p=>p.id).join(),run(200,0,"es",false).map(p=>p.id).join()];
+  o.small=LOCAL.filter(p=>p.fam===0&&Math.min(p.items("en").length,p.items("es").length)<5).map(p=>p.id);o.nSets=LOCAL.filter(p=>p.fam===0).length;
+  const q=en=>LOCAL.find(p=>p.q.en.startsWith(en)),j=[];const t=(lang,txt,en)=>{S.lang=lang;const v=judgeLocal(txt,q(en));j.push([lang,txt,v.r,v.name||""])};
+  t("es","Mudito","Name one of the seven dwarfs");t("es","Tierra","Name a planet");t("es","Azaque","Name one of the Five Pillars");t("es","Galio","Name a metal that is liquid");
+  t("es","Gran Muralla","Name one of the New Seven");t("es","Inglaterra","Name a country that won the men");t("es","Caballo","Name a chess piece");t("en","Svartalfheim","Name one of the nine worlds");
+  t("en","Gukesh","Name a world chess champion");t("en","Lando Norris","Name a Formula One");t("es","Felipe VI","Name a king or queen of Spain");t("es","Alfil","Name a chess piece");
+  o.judge=j;S.lang="en";R=null;return JSON.stringify(o)})()`));
+ok("every question has a level 1-4", z.badLv.length === 0, `per level ${z.perLv} ${z.badLv.slice(0, 5)}`);
+ok("near Earth deals only level 1", z.z0.every(l => l === 1), z.z0.join(""));
+ok("past Neptune deals level 3, some easier", z.z2.every(l => l <= 3) && z.z2.filter(l => l === 3).length >= 20, z.z2.join(""));
+ok("past Voyager 1 deals level 4 offline too", z.z3.every(l => l <= 4) && z.z3.filter(l => l === 4).length >= 15, z.z3.join(""));
+ok("Random mode mixes all levels", new Set(z.rnd).size >= 3, z.rnd.join(""));
+ok("same zoned questions en/es (live)", z.det[0] === z.det[1]);
+ok("same zoned questions en/es (offline)", z.detOff[0] === z.detOff[1]);
+ok("74 closed lists, each with 5+ answers in both languages", z.nSets === 74 && z.small.length === 0, `${z.nSets} lists, small: ${z.small}`);
+for (const [l, txt, r, name] of z.judge) ok(`new list ${l} "${txt}"`, r === "ok", r + " " + name);
+const lives = JSON.parse(await ev(`(()=>{newRun(["Test"]);P=LOCAL[0];const p=me(),o={};p.d=3;
+  land({t:4,name:"x0",key:"x0"});o.jupiter=document.querySelector("#in").textContent.includes("Past Jupiter");
+  for(let i=1;i<3;i++)land({t:4,name:"x"+i,key:"x"+i});o.after3=MAX_BASICS-p.b;
+  for(let i=3;i<12;i++)land({t:4,name:"x"+i,key:"x"+i});o.cap=MAX_BASICS-p.b;o.icons=document.querySelectorAll("#lives svg").length;o.sr=document.querySelector("#lives .sr").textContent;
+  land({t:1,name:"b",key:"b"});o.afterBasic=MAX_BASICS-p.b;o.out=p.out;S.finds=S.finds.filter(f=>!/^x\\d+$/.test(f.n));S.run=null;save();home();return JSON.stringify(o)})()`));
+ok("three rare in a row win a life", lives.after3 === 4, JSON.stringify(lives));
+ok("crossing Jupiter says questions get harder", lives.jupiter);
+ok("lives bank up to five, shown as five records", lives.cap === 5 && lives.icons === 5 && lives.sr === "5 lives", JSON.stringify(lives));
+ok("a basic still costs a life", lives.afterBasic === 4 && !lives.out);
+const rl = JSON.parse(await ev(`(()=>{history.replaceState(null,"","#f="+enc([777,"Primo",500,9,0,1]));readHash();const d=duel;newRun(["Me"],d.seed,d);const r={duel:d,rnd:R.rnd};duel=null;R=null;S.run=null;save();home();return JSON.stringify(r)})()`));
+ok("Random mode travels in challenge links", rl.duel.rnd === 1 && rl.rnd === 1, JSON.stringify(rl));
+
 // 4. Live judging: description samples
 const cases = [
+ ["Name a lighthouse", "Roman lighthouse", 1], ["Name an organ of the body", "Electric organ", 0], ["Name an organ of the body", "Organ in vertebrates", 1],
+ ["Name a type of rock", "Type of igneous rock", 1], ["Name a type of rock", "English rock band", 0], ["Name a cipher or code", "German cipher machine", 1], ["Name a cipher or code", "French civil code established in 1804", 0],
+ ["Name a snake", "Species of venomous snake", 1], ["Name a snake", "Snake-themed roller coaster", 1], ["Name a galaxy, nebula or star cluster", "Supernova remnant in the constellation Taurus", 1], ["Name a galaxy, nebula or star cluster", "Line of Android smartphones by Samsung", 0],
  ["Name a stage musical", "musical by Lin-Manuel Miranda", 1], ["Name a stage musical", "family of musical instruments", 0], ["Name a stage musical", "American musical group", 0],
  ["Name a TV series", "American television sitcom", 1], ["Name a TV series", "2008 American television series", 1], ["Name a TV series", "American television presenter", 0],
  ["Name a fictional character", "fictional detective created by Arthur Conan Doyle", 1], ["Name a fictional character", "character in the Harry Potter series", 1], ["Name a fictional character", "American character actor", 0], ["Name a fictional character", "fictional universe of Star Wars", 0],
@@ -109,7 +145,8 @@ await shot("ask-390", 390, 844); await shot("ask-1280", 1280, 800);
 await ev("home()"); await shot("home-1280", 1280, 800);
 
 const v = await ev("__v"); ok("no CSP violations", v.length === 0, v.join(" | "));
-ok("no JS errors", errors.length === 0, errors.join(" | "));
+const real = errors.filter(e => !e.includes("navigator.vibrate"));   // the test has no real tap, so Chrome blocks vibration
+ok("no JS errors", real.length === 0, real.join(" | "));
 // The offline cache only registers over https (see the end of game.js), so this check runs on the live site only.
 if (BASE.startsWith("https:")) {
   const cache = (await ev("fetch('sw.js').then(r=>r.text())")).match(/C="(outlier-v\d+)"/)?.[1];
